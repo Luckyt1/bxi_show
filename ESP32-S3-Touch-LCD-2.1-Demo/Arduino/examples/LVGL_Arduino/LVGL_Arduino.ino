@@ -1,5 +1,5 @@
 /*
- * SD-card slideshow with an expressive-eyes fallback.
+ * SD-card GIF/JPEG player with an expressive-eyes fallback.
  * ESP32-S3-Touch-LCD-2.1 (480x480)
  */
 
@@ -410,7 +410,7 @@ void setup() {
   Lvgl_Init(); // ← registers LVGL display & touch drivers
 
   if (!Slideshow_Init()) {
-    setup_eyes(); // Keep the original face when the card has no /images JPGs.
+    setup_eyes(); // Keep the original face when the card has no usable media.
   }
 }
 

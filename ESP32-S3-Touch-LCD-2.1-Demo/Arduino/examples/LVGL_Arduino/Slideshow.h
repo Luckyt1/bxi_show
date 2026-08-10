@@ -1,5 +1,5 @@
 #pragma once
 
-// Starts a JPEG slideshow from /images on the SD card.
-// Returns false when the folder has no usable images.
+// Plays /animation.gif, falling back to a JPEG slideshow from /images.
+// Returns false when the card has no usable media.
 bool Slideshow_Init();
