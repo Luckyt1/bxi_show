@@ -21,7 +21,7 @@ void SD_Init() {
     return;
   }
   SD_D3_EN();
-  if (SD_MMC.begin("/sdcard", true, true)) {                // "/sdcard", true, true     or  "/sdcard", true, false                            
+  if (SD_MMC.begin("/sdcard", true, false)) {
     printf("SD card initialization successful!\r\n");
   } else {
     printf("SD card initialization failed!\r\n");
