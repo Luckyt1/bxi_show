@@ -31,6 +31,7 @@ void Lvgl_print(const char * buf)
 */
 void Lvgl_Display_LCD( lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p )
 {
+  LCD_WaitForVSync();
   LCD_addWindow(area->x1, area->y1, area->x2, area->y2, ( uint8_t *)&color_p->full);
   lv_disp_flush_ready( disp_drv );
 }
