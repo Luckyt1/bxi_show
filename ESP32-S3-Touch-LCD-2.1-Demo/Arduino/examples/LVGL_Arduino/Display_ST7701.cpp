@@ -1,7 +1,10 @@
 #include "Display_ST7701.h"  
       
-spi_device_handle_t SPI_handle = NULL;     
-esp_lcd_panel_handle_t panel_handle = NULL;            
+spi_device_handle_t SPI_handle = NULL;
+esp_lcd_panel_handle_t panel_handle = NULL;
+static SemaphoreHandle_t sem_vsync_end = NULL;
+static SemaphoreHandle_t sem_gui_ready = NULL;
+static bool vsync_sync_enabled = false;
 void ST7701_WriteCommand(uint8_t cmd)
 {
   spi_transaction_t spi_tran = {
@@ -338,7 +341,8 @@ void ST7701_Init()
     .data_width = ESP_PANEL_LCD_RGB_DATA_WIDTH,
     .bits_per_pixel = ESP_PANEL_LCD_RGB_PIXEL_BITS,
     .num_fbs = ESP_PANEL_LCD_RGB_FRAME_BUF_NUM,
-    .bounce_buffer_size_px = 10 * ESP_PANEL_LCD_HEIGHT,
+    .bounce_buffer_size_px = ESP_PANEL_LCD_RGB_BOUNCE_BUF_SIZE,
+    .sram_trans_align = 64,
     .psram_trans_align = 64,
     .hsync_gpio_num = ESP_PANEL_LCD_PIN_NUM_RGB_HSYNC,
     .vsync_gpio_num = ESP_PANEL_LCD_PIN_NUM_RGB_VSYNC,
@@ -372,11 +376,18 @@ void ST7701_Init()
       .bb_invalidate_cache = 0,
     },
   };
-  esp_lcd_new_rgb_panel(&rgb_config, &panel_handle); 
-  // esp_lcd_rgb_panel_event_callbacks_t cbs = {
-  //   .on_vsync = example_on_vsync_event,
-  // };
-  // esp_lcd_rgb_panel_register_event_callbacks(panel_handle, &cbs, &disp_drv);
+  esp_lcd_new_rgb_panel(&rgb_config, &panel_handle);
+
+  sem_vsync_end = xSemaphoreCreateBinary();
+  sem_gui_ready = xSemaphoreCreateBinary();
+  if (sem_vsync_end && sem_gui_ready) {
+    esp_lcd_rgb_panel_event_callbacks_t cbs = {
+      .on_vsync = example_on_vsync_event,
+    };
+    vsync_sync_enabled =
+        esp_lcd_rgb_panel_register_event_callbacks(panel_handle, &cbs, NULL) ==
+        ESP_OK;
+  }
   esp_lcd_panel_reset(panel_handle);
   esp_lcd_panel_init(panel_handle);
 }
@@ -384,6 +395,10 @@ void ST7701_Init()
 bool example_on_vsync_event(esp_lcd_panel_handle_t panel, const esp_lcd_rgb_panel_event_data_t *event_data, void *user_data)
 {
   BaseType_t high_task_awoken = pdFALSE;
+  if (vsync_sync_enabled &&
+      xSemaphoreTakeFromISR(sem_gui_ready, &high_task_awoken) == pdTRUE) {
+    xSemaphoreGiveFromISR(sem_vsync_end, &high_task_awoken);
+  }
   return high_task_awoken == pdTRUE;
 }
 void LCD_Init() {
@@ -402,6 +417,14 @@ void LCD_addWindow(uint16_t Xstart, uint16_t Ystart, uint16_t Xend, uint16_t Yen
     Yend = ESP_PANEL_LCD_HEIGHT;
    
   esp_lcd_panel_draw_bitmap(panel_handle, Xstart, Ystart, Xend, Yend, color);                     // x_end End index on x-axis (x_end not included)
+}
+
+void LCD_WaitForVSync() {
+  if (!vsync_sync_enabled) {
+    return;
+  }
+  xSemaphoreGive(sem_gui_ready);
+  xSemaphoreTake(sem_vsync_end, portMAX_DELAY);
 }
 
 

@@ -15,16 +15,26 @@ void SD_D3_EN(){
   vTaskDelay(pdMS_TO_TICKS(10));
 }
 void SD_Init() {
+  if (SD_MMC.cardType() != CARD_NONE) {
+    printf("SD card already initialized\r\n");
+    return;
+  }
+
   // SD MMC
   if(!SD_MMC.setPins(SD_CLK_PIN, SD_CMD_PIN, SD_D0_PIN,-1,-1,-1)){
     printf("SD MMC: Pin change failed!\r\n");
     return;
   }
   SD_D3_EN();
-  if (SD_MMC.begin("/sdcard", true, true)) {                // "/sdcard", true, true     or  "/sdcard", true, false                            
+  pinMode(SD_CLK_PIN, INPUT_PULLUP);
+  pinMode(SD_CMD_PIN, INPUT_PULLUP);
+  pinMode(SD_D0_PIN, INPUT_PULLUP);
+
+  if (SD_MMC.begin("/sdcard", true, false, SDMMC_FREQ_DEFAULT)) {
     printf("SD card initialization successful!\r\n");
   } else {
     printf("SD card initialization failed!\r\n");
+    return;
   }
   uint8_t cardType = SD_MMC.cardType();
   if(cardType == CARD_NONE){

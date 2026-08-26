@@ -1,192 +1,190 @@
-# ESP32-S3 2.1 寸触控屏演示项目
+# BXI Show · ESP32-S3 圆屏信息终端
 
-本仓库基于 **ESP32-S3-Touch-LCD-2.1** 硬件平台，面向 480 x 480 圆形触控屏场景，提供可直接演示、编译和二次开发的示例工程。项目已集成 LCD 显示、触摸、LVGL UI、传感器读取、无线扫描、SD 卡、电池电压、RTC 和蜂鸣器等板载能力，适合用于样机演示、客户验收和 UI 定制开发。
+基于 **ESP32-S3-Touch-LCD-2.1（480×480 圆形触控屏、16 MB Flash）** 的 LVGL 展示项目。设备可在屏幕上配置 Wi-Fi，接收 ROS 2 文本，浏览 TF 卡图片/GIF，通过局域网页面上传媒体和升级固件，并展示简单双眼眨眼动画。
 
-- 产品资料：[ESP32-S3-Touch-LCD-2.1 产品说明书](https://docs.waveshare.net/ESP32-S3-Touch-LCD-2.1)
-- Arduino IDE 下载：[Arduino Software](https://www.arduino.cc/en/software/)
+## 已实现功能
 
-## 项目亮点
-
-- 适配 480 x 480 RGB LCD 圆屏，使用 ST7701/ST7701S 显示驱动。
-- 支持 CST820 触摸控制器，可读取触摸坐标并操作 LVGL 控件。
-- 内置 LVGL 图形界面示例，包含参数展示、滑块、开关和动画演示。
-- 集成 QMI8658 IMU、PCF85063 RTC、SD 卡、电池电压、蜂鸣器、背光调节等板载外设示例。
-- 支持 Wi-Fi 与 BLE 扫描，可展示周边无线设备数量。
-- 同时提供 Arduino 示例、ESP-IDF 示例和可直接烧录的测试固件。
-
-## 功能演示
-
-| 模块 | 演示内容 |
-| --- | --- |
-| 显示 | 480 x 480 RGB LCD 画面刷新、LVGL UI 渲染、背光控制 |
-| 触摸 | CST820 触摸坐标读取、UI 控件操作 |
-| UI | 参数面板、滑块、开关、动画组件 |
-| 动画 | Arduino 示例入口已实现眨眼动画场景 |
-| RTC | PCF85063 时间读取与显示 |
-| IMU | QMI8658 加速度/姿态数据读取 |
-| 存储 | SD 卡容量检测 |
-| 电源 | 电池电压读取 |
-| 无线 | Wi-Fi 扫描数量、BLE 扫描数量统计 |
-| 交互 | 蜂鸣器开关、背光亮度调节 |
+- 三功能主菜单：`Machine Info`、`Photo Album`、`Blinking Eyes`。
+- 屏幕扫描 Wi-Fi、输入密码并保存到 NVS，后续自动重连。
+- 监听 UDP `4210`，显示 ROS 2 `/display` 话题的最新 UTF-8 文本。
+- 从 TF 卡 `/images` 读取最多 64 个 JPG/JPEG/GIF，按文件名排序。
+- 图片单击切换，双击进入/退出 480×480 全屏覆盖模式。
+- 局域网页面上传 JPG/JPEG/GIF，并保存到 TF 卡。
+- 带 Digest 登录认证的 Web OTA，上传应用 `.bin` 后自动重启。
+- 两个固定瞳孔的眼睛按随机间隔同步眨眼。
+- 提供 16 MB 完整合并固件和交互式 Python 烧录脚本。
 
 ## 目录结构
 
 ```text
 .
 ├── README.md
-├── img/                              # README 操作截图
-├── libraries/
-│   ├── lv_conf.h
-│   └── lvgl/                         # Arduino/LVGL 8.3.10 依赖库
+├── img/                                  # 原项目截图
 └── ESP32-S3-Touch-LCD-2.1-Demo/
-    ├── ReadMe.txt                    # 原厂目录说明
-    ├── Firmware/
-    │   └── ESP32-S3-Touch-LCD-2.1.bin # 可直接烧录的测试固件
     ├── Arduino/
-    │   ├── examples/LVGL_Arduino/    # Arduino 示例工程
-    │   └── libraries/lvgl/           # Arduino 环境使用的 LVGL 8.3.10
-    └── ESP-IDF/
-        └── ESP32-S3-Touch-LCD-2.1-Test/
-            ├── main/                 # ESP-IDF 驱动与 UI 示例源码
-            ├── components/lvgl__lvgl/ # ESP-IDF 示例内置 LVGL 组件
-            └── sdkconfig.defaults
+    │   ├── examples/LVGL_Arduino/
+    │   │   ├── LVGL_Arduino.ino          # 主程序
+    │   │   ├── Slideshow.cpp             # TF 卡相册与 GIF
+    │   │   ├── DISPLAY_SETUP.md          # 详细配置说明
+    │   │   ├── display_bridge.py         # ROS 2 → ESP32 UDP 桥
+    │   │   ├── display_publisher.py      # 交互式测试发布者
+    │   │   ├── partitions.csv            # 16 MB 双 OTA 分区
+    │   │   └── firmware/
+    │   │       ├── LVGL_Arduino_full.bin # 16 MB 完整镜像
+    │   │       └── flash_firmware.py     # 环境检查与串口烧录
+    │   └── libraries/                    # Arduino/LVGL 依赖
+    └── ESP-IDF/                          # 原厂 ESP-IDF 示例
 ```
 
-## 快速开始
+## 最快使用：烧录完整固件
 
-推荐优先使用 Arduino 示例完成首次验证。如果只需要确认硬件是否正常，可以直接烧录 `Firmware/` 下的测试固件。
-
-### 方式一：使用离线静态包（推荐）
-
-离线包已包含屏幕示例需要的 Arduino 依赖，适合网络环境不稳定或首次部署的场景。
-
-```text
-链接：https://pan.baidu.com/s/171Z3wjyjw1CvXMiicchBWg?pwd=1234
-提取码：1234
-```
-
-下载并解压后，按实际系统用户修改 Arduino IDE 配置文件：
+适用于同型号、同为 **16 MB Flash** 的 `ESP32-S3-Touch-LCD-2.1`。准备 Python 3.8+、USB 数据线，然后运行：
 
 ```bash
-nano ~/.arduinoIDE/arduino-cli.yaml
+cd ESP32-S3-Touch-LCD-2.1-Demo/Arduino/examples/LVGL_Arduino/firmware
+python3 flash_firmware.py --check-only
+python3 flash_firmware.py
 ```
 
-将 `directories` 配置指向当前用户的 Arduino 数据目录和工程目录。例如原配置为：
+脚本会自动检查 Python、esptool、完整镜像、串口、ESP32-S3 型号和 Flash 容量。若缺少环境，会显示安装命令。
 
-```yaml
-directories:
-  data: /home/tang/.arduino15
-  user: /home/tang/Arduino
+Linux 串口无权限时可临时授权并继续：
+
+```bash
+python3 flash_firmware.py --port /dev/ttyACM0 --fix-port-permission
 ```
 
-如果目标环境用户名为 `bxi`，可改为：
+长期权限修复：
 
-```yaml
-directories:
-  data: /home/bxi/.arduino15
-  user: /home/bxi/Arduino
+```bash
+sudo usermod -aG dialout $(whoami)
 ```
 
-保存后重新启动 Arduino IDE，即可使用离线包内置的开发板与依赖库继续后续配置。
+执行后注销并重新登录。完整镜像会覆盖板载 Flash，但不会修改可移除 TF 卡。
 
-### 方式二：Arduino 编译上传
+## Arduino 编译
 
-适合快速修改 UI、验证交互效果或演示动画。
+已验证环境：
 
-1. 安装 Arduino IDE。
+- Arduino ESP32 Core `3.0.2`
+- Board：`ESP32S3 Dev Module`
+- Flash Size：`16MB`
+- PSRAM：`OPI PSRAM`
+- USB Mode：`Hardware CDC and JTAG`
+- CDC On Boot：`Enabled`
+- Partition Scheme：`Custom`
 
-   Linux 环境如遇 AppImage 无法启动，可先安装 `libfuse2`。如果缺少串口依赖，可安装 `pyserial`：
-
-   ```bash
-   sudo apt update
-   sudo apt install libfuse2
-   pip install pyserial
-   ```
-
-   如果 Arduino IDE 启动异常，建议先关闭代理并清空相关代理环境变量后再启动。
-
-2. 使用 Arduino IDE 打开示例工程：
-
-   ```text
-   ESP32-S3-Touch-LCD-2.1-Demo/Arduino/examples/LVGL_Arduino/LVGL_Arduino.ino
-   ```
-
-3. 配置 Arduino 库文件。
-
-   ![Arduino 库文件配置](img/image3.png)
-
-   如果在线下载较慢，可从以下地址下载离线依赖包：
-
-   ```text
-   https://download.bxirobotics.cn/
-   ```
-
-   下载完成后解压，并将对应库文件替换到 Arduino 项目依赖目录。
-
-   ![离线依赖包下载入口](img/image4.png)
-
-   ![离线依赖包解压替换示例](img/image5.png)
-
-4. 设置 Arduino 项目路径。
-
-   ![Arduino 项目路径设置](img/image2.png)
-
-5. 选择 ESP32-S3 对应开发板配置，并确认开启 PSRAM。
-
-   ![ESP32-S3 开发板配置](img/image.png)
-
-6. 编译并上传。
-
-   烧录完成后，设备会启动屏幕、触摸、板载外设和 LVGL 动画示例。
-
-## 二次开发入口
-
-### Arduino 入口
+Arduino IDE 打开：
 
 ```text
 ESP32-S3-Touch-LCD-2.1-Demo/Arduino/examples/LVGL_Arduino/LVGL_Arduino.ino
-ESP32-S3-Touch-LCD-2.1-Demo/Arduino/examples/LVGL_Arduino/LVGL_Example.cpp
 ```
 
-### ESP-IDF 入口
+Arduino CLI 编译：
+
+```bash
+arduino-cli compile \
+  --fqbn 'esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc,CDCOnBoot=cdc,PartitionScheme=custom' \
+  --libraries "$PWD/ESP32-S3-Touch-LCD-2.1-Demo/Arduino/libraries" \
+  "$PWD/ESP32-S3-Touch-LCD-2.1-Demo/Arduino/examples/LVGL_Arduino"
+```
+
+首次从旧版 `Huge APP` 切换到 `Custom` 双 OTA 分区时，必须通过 USB 完整烧录一次。之后才可使用网页 OTA。
+
+## 屏幕与网络操作
+
+首次启动时：
+
+1. 在圆屏上选择 Wi-Fi。
+2. 输入密码并点击 `Connect`。
+3. 连接成功后进入 `Machine Info` 查看设备 IP、UDP 端口、上传地址和六位 PIN。
+
+后续可从 `Machine Info` 点击 `Wi-Fi` 更换网络。
+
+### 上传图片或 GIF
+
+手机或电脑连接同一局域网，在浏览器打开：
 
 ```text
-ESP32-S3-Touch-LCD-2.1-Demo/ESP-IDF/ESP32-S3-Touch-LCD-2.1-Test/main/main.c
+http://<设备 IP>/
 ```
 
-LCD、触摸、I2C、RTC、IMU、SD、无线等驱动位于：
+- 用户名：`admin`
+- 密码：屏幕显示的六位 PIN
+- 支持：JPG、JPEG、GIF
+- 单文件上限：4 MB
+- GIF：必须为 GIF89a，最大 480×480
+
+文件保存到 TF 卡 `/images`。同名文件不会覆盖，系统会自动增加数字后缀。
+
+### Web OTA 升级
+
+Arduino IDE 使用 `Sketch → Export Compiled Binary` 导出主程序，然后打开：
 
 ```text
-ESP32-S3-Touch-LCD-2.1-Demo/ESP-IDF/ESP32-S3-Touch-LCD-2.1-Test/main/
+http://<设备 IP>/firmware
 ```
 
-使用 VS Code 或 ESP-IDF 环境打开工程时，请选择具体工程目录：
+上传草图主 `.bin`，不要上传 bootloader、partitions 或 16 MB 完整镜像。升级过程中保持供电和 Wi-Fi 连接，成功后设备自动重启。
+
+## TF 卡相册
+
+TF 卡目录示例：
 
 ```text
-ESP32-S3-Touch-LCD-2.1-Demo/ESP-IDF/ESP32-S3-Touch-LCD-2.1-Test/
+/images/001.jpg
+/images/002.jpeg
+/images/003.gif
 ```
 
-不要只选择到上一级 `ESP-IDF/` 目录。
+进入 `Photo Album` 后：
+
+- 单击：下一张。
+- 双击：进入或退出全屏覆盖模式。
+- `Menu`：返回主菜单。
+
+全屏覆盖可能裁剪图片边缘，这是保持圆屏无黑边的预期行为。
+
+## ROS 2 文本显示
+
+电脑与设备连接同一网络，并安装 ROS 2 与 `std_msgs`。
+
+启动桥接：
+
+```bash
+source /opt/ros/humble/setup.bash
+cd ESP32-S3-Touch-LCD-2.1-Demo/Arduino/examples/LVGL_Arduino
+python3 display_bridge.py
+```
+
+按提示输入屏幕显示的 ESP32 IP。另开终端发送测试文本：
+
+```bash
+source /opt/ros/humble/setup.bash
+python3 display_publisher.py
+```
+
+输入 `/quit` 或按 `Ctrl+C` 退出。默认 LVGL Montserrat 字体不包含中文字形；如需显示中文，需要启用包含相应字形的 LVGL 字体。
 
 ## 常见问题
 
-### Arduino IDE 启动失败
+### 烧录出现 `StopIteration` 或中途断开
 
-- Linux AppImage 启动失败时，先确认是否安装 `libfuse2`。
-- 如果 IDE 长时间卡在启动或下载阶段，先关闭代理，并清空 `HTTP_PROXY`、`HTTPS_PROXY` 等代理环境变量后重试。
+- 使用可靠的 USB 数据线并避免 USB Hub。
+- 降低波特率：`python3 flash_firmware.py --baud 115200`。
+- 必要时按住 `BOOT`，短按 `RESET`，松开 `BOOT` 后重试。
+- 关闭 Arduino 串口监视器及其他占用串口的程序。
 
-### 编译失败或依赖异常
+### 找不到 TF 卡图片
 
-- Arduino 侧建议使用仓库附带的 LVGL 8.3.10。
-- 如果首次编译成功，但后续调试中出现异常编译失败，可参考原厂说明重新解压一份干净工程后再编译。
-- 网络下载依赖不稳定时，优先使用离线静态包或 `https://download.bxirobotics.cn/` 提供的依赖包。
+- 确认目录是 TF 卡根目录下的 `/images`，不是 `/image`。
+- 确认扩展名为 `.jpg`、`.jpeg` 或 `.gif`。
+- 查看串口日志中的 `Slideshow:` 和 SD_MMC 错误信息。
 
-### 上传后屏幕无显示
+### Web OTA 无法开始
 
-- 确认选择的是 ESP32-S3 对应开发板配置。
-- 确认 PSRAM 已开启。
-- 确认固件或工程与 `ESP32-S3-Touch-LCD-2.1` 硬件型号匹配。
+- 确认设备首次已经使用 `16MB + Custom` 分区通过 USB 烧录。
+- 不要使用 `Huge APP`，它没有备用 OTA 应用槽。
+- 上传草图应用 BIN，而不是完整 16 MB BIN。
 
-## 备注
-
-本仓库同时保留原厂 Arduino、ESP-IDF 和 Firmware 目录。若只做 UI 和交互演示，优先修改 Arduino 示例；若需要深入调整底层驱动或系统配置，再进入 ESP-IDF 示例工程。
+更多细节见 [`DISPLAY_SETUP.md`](ESP32-S3-Touch-LCD-2.1-Demo/Arduino/examples/LVGL_Arduino/DISPLAY_SETUP.md)。
